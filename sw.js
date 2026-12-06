@@ -1,5 +1,5 @@
 /* YOLISTA service worker — offline-first */
-const CACHE = 'yolista-v1';
+const CACHE = 'yolista-v2';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './assets/yolista-mark.png', './assets/yolista-logo.png',

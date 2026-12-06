@@ -299,6 +299,9 @@ svg{display:block;flex:0 0 auto}
 .card-btn svg{width:17px;height:17px}
 .edit-btn{width:100%;padding:12px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);font-weight:600;font-size:14px;margin-bottom:6px;color:var(--txt2);display:flex;align-items:center;justify-content:center;gap:8px}
 .edit-btn svg{width:16px;height:16px}
+.ep-lbl{display:block;font-size:12px;font-weight:700;color:var(--txt2);margin:10px 2px 5px}
+.ep-in{width:100%;padding:12px 14px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);color:var(--txt);font-size:15px;font-family:inherit;box-sizing:border-box;resize:none}
+.ep-in:focus{outline:none;border-color:var(--primary)}
 .tabs-row{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;margin-top:8px}
 .tab{flex:1;padding:14px;display:flex;justify-content:center;color:var(--dim);border-bottom:1.5px solid transparent}
 .tab svg{width:20px;height:20px}
@@ -456,6 +459,12 @@ svg{display:block;flex:0 0 auto}
 .stickers.open{display:flex}
 .stickers button{font-size:30px;width:46px;height:46px;border-radius:12px}
 .stickers button:active{background:var(--surface2)}
+.emoji-panel{display:none;flex-wrap:wrap;gap:2px;padding:8px 10px;border-top:1px solid var(--line);max-height:230px;overflow-y:auto;background:var(--bg2);flex:0 0 auto;align-content:flex-start}
+.emoji-panel.open{display:flex}
+.emoji-panel .emoji-cat{flex:0 0 100%;font-size:11.5px;font-weight:700;color:var(--muted);padding:8px 4px 3px;position:sticky;top:0;background:var(--bg2);z-index:1}
+.emoji-panel button{font-size:25px;width:40px;height:40px;border-radius:10px;line-height:1}
+.emoji-panel button:active{background:var(--surface2)}
+.opt-btn.mel-sel{border:1px solid var(--primary);color:var(--primary)}
 
 /* CALL */
 #call{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;z-index:400;background:#0a0a0c;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:66px 24px 54px}
@@ -480,6 +489,8 @@ svg{display:block;flex:0 0 auto}
 .bubble.media-msg{padding:0;width:210px;height:150px;overflow:hidden;display:flex;align-items:center;justify-content:center;position:relative}
 .bubble.media-msg .mm-glyph{color:#fff;opacity:.45}
 .bubble.media-msg.gif{background-size:200% 200%!important;animation:gifshift 3s ease infinite}
+.bubble.media-msg.media-real{width:230px;height:auto;max-height:300px;background:#000}
+.bubble.media-msg.media-real img,.bubble.media-msg.media-real video{max-height:300px;height:auto!important}
 @keyframes gifshift{0%,100%{background-position:0% 0%}50%{background-position:100% 100%}}
 .gif-badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:5px;letter-spacing:.05em}
 .mm-cap{position:absolute;bottom:0;left:0;right:0;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.6));color:#fff;font-size:12.5px}
@@ -847,7 +858,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <div class="p-stats" id="p-stats"></div>
         <button class="card-btn" id="card-btn" onclick="openCard()"></button>
         <button class="edit-btn" id="visitors-btn" onclick="openProfileVisitors()"></button>
-        <button class="edit-btn" id="edit-btn" onclick="toast('Επεξεργασία προφίλ','pen')"></button>
+        <button class="edit-btn" id="edit-btn" onclick="openEditProfile()"></button>
       </div>
       <div class="tabs-row" id="prof-tabs"></div>
       <div id="prof-content"></div>
@@ -865,6 +876,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     <div class="chat-body" id="chat-body"></div>
     <div class="reply-bar" id="reply-bar"></div>
     <div class="stickers" id="stickers"></div>
+    <div class="emoji-panel" id="emoji-panel"></div>
     <div class="chat-input" id="chat-input"></div>
   </div>
 
@@ -908,6 +920,9 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 <div id="onboard"></div>
 <div id="confetti"></div>
 <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this.files)">
+<input type="file" id="pf-photo-input" accept="image/*" style="display:none" onchange="onPickProfilePhoto(this.files)">
+<input type="file" id="chat-media-input" accept="image/*,video/*" style="display:none" onchange="onPickChatMedia(this.files)">
+<input type="file" id="chat-bg-input" accept="image/*" style="display:none" onchange="onPickChatBg(this.files)">
 <div id="toast"></div>
 
 <script>
@@ -984,6 +999,11 @@ const SURF=['linear-gradient(150deg,#1b1c24,#282338)','linear-gradient(150deg,#1
 const surf=i=>SURF[Math.abs(i)%SURF.length];
 const hashi=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return Math.abs(h);};
 
+/* ---------- device media (port from Yoli: upload + resize) ---------- */
+function resizeImageSquare(file,size=320){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const s=Math.min(i.width,i.height);const c=document.createElement('canvas');c.width=size;c.height=size;c.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,size,size);URL.revokeObjectURL(i.src);res(c.toDataURL('image/jpeg',0.85));};i.onerror=rej;i.src=URL.createObjectURL(file);});}
+function resizeImageFit(file,max=900){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{let w=i.width,h=i.height;if(w>max||h>max){const r=Math.min(max/w,max/h);w=Math.round(w*r);h=Math.round(h*r);}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);URL.revokeObjectURL(i.src);res(c.toDataURL('image/jpeg',0.82));};i.onerror=rej;i.src=URL.createObjectURL(file);});}
+function fileToDataURL(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file);});}
+
 /* ---------- CATS ---------- */
 const CATS={
   activity:{name:'Δραστηριότητα',ic:'activity',col:'--c-activity',target:5,important:true},
@@ -1007,7 +1027,7 @@ const PRIVS={me:{n:'Μόνο εγώ',ic:'lock'},close:{n:'Κοντινοί',ic:'
 
 let DB=load();
 function load(){try{const s=localStorage.getItem('unia_db2');if(s)return JSON.parse(s);}catch(e){}return build();}
-function save(){try{localStorage.setItem('unia_db2',JSON.stringify(DB));}catch(e){}}
+function save(){try{localStorage.setItem('unia_db2',JSON.stringify(DB));return true;}catch(e){return false;}}
 function build(){
   const users=NAMES.map((n,i)=>({id:rid(),name:n[0],handle:n[1],verified:SR()>.5,friend:i<5}));
   const posts=[];
@@ -1145,7 +1165,7 @@ function renderStories(){const vc=(DB.storyViews&&DB.storyViews.length)||0;let h
 function viewStory(i){DB.stories[i].seen=true;save();renderStories();toast('Story · '+DB.stories[i].user.name,'book');}
 function viewerRow(v,sub){return `<div style="display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--line)">${avatar(v.name,'ava','width:40px;height:40px;font-size:15px')}<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14px">${v.name}</div><div style="font-size:12px;color:var(--dim)">${sub}</div></div><div style="font-size:11px;color:var(--dim);flex:0 0 auto">${timeAgo(v.ts)}</div></div>`;}
 function openMyStory(){const vs=DB.storyViews||[];sheet(`<div class="sheet-title">Η ιστορία σου</div><div class="sheet-sub" style="display:flex;align-items:center;gap:6px">${ic('eye',{size:14})} ${vs.length} προβολές · μόνο εσύ βλέπεις ποιος την είδε.</div>
-  <div style="height:150px;border-radius:16px;background:var(--grad);display:flex;align-items:center;justify-content:center;margin-bottom:16px;font-size:44px;color:#fff">${DB.myIcon?yIcon(DB.myIcon):initial(ME.name)}</div>
+  <div style="height:150px;border-radius:16px;background:var(--grad);display:flex;align-items:center;justify-content:center;margin-bottom:16px;font-size:44px;color:#fff;overflow:hidden">${DB.myPhoto?`<img src="${DB.myPhoto}" alt="" style="width:100%;height:100%;object-fit:cover">`:(DB.myIcon?yIcon(DB.myIcon):initial(ME.name))}</div>
   <div class="fl">Προβολές (${vs.length})</div>
   ${vs.length?vs.map(v=>viewerRow(v,'Είδε την ιστορία σου')).join(''):`<div class="empty">${ic('eye',{size:40})}Κανείς δεν την έχει δει ακόμα.</div>`}
   <button class="primary-btn accent" style="margin-top:14px" onclick="closeSheet();go('create')">${ic('plus',{size:18})} Προσθήκη στο story</button>`);}
@@ -1311,10 +1331,10 @@ function publishPost(){const text=document.getElementById('compose-text').value.
 let profTab='all';
 const PROF_TABS=[['all','grid'],['video','film'],['photo','camera'],['life','clock']];
 function renderProfile(){
-  const pav=document.getElementById('p-ava');if(DB.myIcon){pav.innerHTML=yIcon(DB.myIcon);pav.style.background='var(--grad)';}else{pav.textContent=initial(ME.name);pav.style.background='';}
+  const pav=document.getElementById('p-ava');if(DB.myPhoto){pav.innerHTML=`<img src="${DB.myPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`;pav.style.background='';pav.style.overflow='hidden';}else if(DB.myIcon){pav.innerHTML=yIcon(DB.myIcon);pav.style.background='var(--grad)';}else{pav.textContent=initial(ME.name);pav.style.background='';}
   document.getElementById('p-name').innerHTML=ME.name+`<span class="vf">${ic('check',{size:15,sw:2.4})}</span>`;
   document.getElementById('p-handle').textContent=ME.handle;
-  document.getElementById('p-bio').textContent=ME.bio;
+  document.getElementById('p-bio').innerHTML=(ME.bio||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\n/g,'<br>')+(ME.phone?`<br><a href="tel:${encodeURIComponent(ME.phone)}" style="color:var(--primary);font-weight:600;text-decoration:none;display:inline-flex;align-items:center;gap:5px;margin-top:6px">${ic('phone',{size:14})} ${ME.phone}</a>`:'');
   document.getElementById('p-stats').innerHTML=`<div class="p-stat"><b>${ME.friends}</b><br><span>Φίλοι</span></div><div class="p-stat"><b>${kfmt(ME.followers)}</b><br><span>Followers</span></div><div class="p-stat"><b>${ME.following}</b><br><span>Ακολουθείς</span></div>`;
   document.getElementById('visitors-btn').innerHTML=ic('eye',{size:16})+' Ποιος είδε το προφίλ σου'+(DB.profileVisitors&&DB.profileVisitors.length?' ('+DB.profileVisitors.length+')':'');
   document.getElementById('prof-tabs').innerHTML=PROF_TABS.map(t=>`<div class="tab ${t[0]===profTab?'active':''}" data-t="${t[0]}" onclick="switchProfTab('${t[0]}')">${ic(t[1],{size:20})}</div>`).join('');
@@ -1325,7 +1345,7 @@ function switchProfTab(t){profTab=t;document.querySelectorAll('#prof-tabs .tab')
   if(!list.length){c.innerHTML=`<div class="empty">${ic('grid',{size:40})}Καμία ανάρτηση</div>`;return;}
   c.innerHTML=`<div class="grid">`+list.slice(0,18).map(p=>`<div class="gcell" style="background:${surf(p.surf)}" onclick="openComments('${p.id}')"><div class="gglyph">${ic(FMT_IC[p.fmt],{size:40})}</div><div class="gtype">${ic(p.fmt==='short'||p.fmt==='video'?'play':'camera',{size:15})}</div></div>`).join('')+`</div>`;}
 function openCard(){sheet(`<div class="unia-card">
-  <div class="uc-top"><div class="uc-ava">${DB.myIcon?yIcon(DB.myIcon):initial(ME.name)}</div><div><div class="uc-name">${ME.name}</div><div class="uc-h">${ME.handle} · yolista.app/${ME.handle.slice(1)}</div></div></div>
+  <div class="uc-top"><div class="uc-ava" style="overflow:hidden">${DB.myPhoto?`<img src="${DB.myPhoto}" alt="" style="width:100%;height:100%;object-fit:cover">`:(DB.myIcon?yIcon(DB.myIcon):initial(ME.name))}</div><div><div class="uc-name">${ME.name}</div><div class="uc-h">${ME.handle} · yolista.app/${ME.handle.slice(1)}</div></div></div>
   <div class="uc-stats"><div><b>${kfmt(ME.followers)}</b><span>Followers</span></div><div><b>${ME.friends}</b><span>Φίλοι</span></div><div><b>4</b><span>Κύκλοι</span></div></div>
   <div class="uc-qr">${qrSvg()}</div><div class="uc-foot">Ένα προφίλ για φωτό, video, κείμενο & τη ζωή σου</div></div>
   <button class="primary-btn" onclick="toast('Σύνδεσμος αντιγράφηκε','copy')">${ic('copy',{size:17})} Αντιγραφή συνδέσμου</button>
@@ -1391,7 +1411,7 @@ function renderMessages(){ensureChats();
     <button class="ca" onclick="event.stopPropagation();CUR=findConv('${c.id}');startCall('${i%2?'video':'voice'}')" style="color:var(--accent2)">${ic(i%2?'video':'phone')}</button></div>`).join('');}
 }
 function setMsgTab(t){msgTab=t;renderMessages();}
-function preview(m){return m.text?m.text.replace(/<[^>]+>/g,''):m.voice?`${ic('mic',{size:13})} Φωνητικό`:m.sticker?`Sticker ${m.sticker}`:m.photo!=null?`${ic('camera',{size:13})} Φωτογραφία`:m.gif!=null?'GIF':m.loc?`${ic('mappin',{size:13})} Τοποθεσία`:m.poll?`${ic('chart',{size:13})} Δημοσκόπηση`:m.contact?'Επαφή':'';}
+function preview(m){return m.text?m.text.replace(/<[^>]+>/g,''):m.voice?`${ic('mic',{size:13})} Φωνητικό`:m.sticker?`Sticker ${m.sticker}`:m.video!=null?`${ic('film',{size:13})} Βίντεο`:m.photo!=null?`${ic('camera',{size:13})} Φωτογραφία`:m.gif!=null?'GIF':m.loc?`${ic('mappin',{size:13})} Τοποθεσία`:m.poll?`${ic('chart',{size:13})} Δημοσκόπηση`:m.contact?'Επαφή':'';}
 function findConv(id){return DB.chats.find(c=>c.id===id)||DB.communities.find(c=>c.id===id);}
 let CUR=null;
 function openChat(id){CUR=findConv(id);if(!CUR)return;CUR.community=!!DB.communities.includes(CUR);CUR.unread=0;save();
@@ -1401,8 +1421,9 @@ function openChat(id){CUR=findConv(id);if(!CUR)return;CUR.community=!!DB.communi
     <div class="ci"><div class="cn">${CUR.name}</div><div class="cs ${online||CUR.community?'':'off'}">${status}</div></div>
     ${CUR.community?'':`<button class="ca" onclick="startCall('voice')">${ic('phone')}</button><button class="ca" onclick="startCall('video')">${ic('video')}</button>`}<button class="ca" onclick="chatMenu()">${ic('more')}</button>`;
   document.getElementById('stickers').innerHTML=STICKERS.map(s=>`<button onclick="sendSticker('${s}')">${s}</button>`).join('');
-  document.getElementById('stickers').classList.remove('open');
+  document.getElementById('stickers').classList.remove('open');hideEmoji();
   document.getElementById('chat-input').innerHTML=`<button class="cib" onclick="openAttach()">${ic('plus',{size:24})}</button>
+    <button class="cib" id="emoji-btn" onclick="toggleEmoji()" style="font-size:23px">😊</button>
     <button class="cib" onclick="toggleStickers()">${ic('smile',{size:23})}</button>
     <input id="chat-msg" placeholder="Μήνυμα…" onkeydown="if(event.key==='Enter')sendChatMsg()" oninput="toggleSendBtn()">
     <button class="cib" id="mic-btn" onclick="sendVoice()">${ic('mic',{size:23})}</button>
@@ -1419,6 +1440,8 @@ function msgHtml(m){
   let inner;
   if(m.sticker)inner=`<div class="bubble sticker" ${dbl}>${m.sticker}${react}</div>`;
   else if(m.voice)inner=`<div class="bubble voice" onclick="playVoice(this)" ${dbl}><span class="pl">${ic('play',{size:22})}</span><div class="wave">${Array.from({length:16},()=>`<i style="height:${rInt(6,22)}px"></i>`).join('')}</div><span class="vt">${m.voice}</span>${react}</div>`;
+  else if(m.video!=null)inner=`<div class="bubble media-msg media-real" ${dbl}><video src="${m.video}" controls playsinline preload="metadata" style="width:100%;height:100%;object-fit:cover;display:block"></video>${m.cap?`<div class="mm-cap">${m.cap}</div>`:''}${react}</div>`;
+  else if(m.photo!=null&&typeof m.photo==='string'&&m.photo.indexOf('data:')===0)inner=`<div class="bubble media-msg media-real" ${dbl}><img src="${m.photo}" alt="" style="width:100%;height:100%;object-fit:cover;display:block" onclick="event.stopPropagation();openPhotoFull('${m.ts}')">${m.cap?`<div class="mm-cap">${m.cap}</div>`:''}${react}</div>`;
   else if(m.photo!=null)inner=`<div class="bubble media-msg" style="background:${surf(m.photo)}" ${dbl}><div class="mm-glyph">${ic('camera',{size:44})}</div>${m.cap?`<div class="mm-cap">${m.cap}</div>`:''}${react}</div>`;
   else if(m.gif!=null)inner=`<div class="bubble media-msg gif" style="background:${surf(m.gif)}" ${dbl}><div class="mm-glyph">${ic('film',{size:40})}</div><span class="gif-badge">GIF</span>${react}</div>`;
   else if(m.loc)inner=`<div class="bubble loc-msg" ${dbl}><div class="loc-map">${ic('mappin',{size:26})}</div><div class="loc-t">${m.loc}</div>${react}</div>`;
@@ -1428,17 +1451,43 @@ function msgHtml(m){
   if(m.replyTo&&!m.text)inner=`<div class="bubble" style="background:${m.me?'var(--grad)':'var(--surface2)'};${m.me?'color:#fff':''};padding:8px 12px;margin-bottom:2px">${q}</div>`+inner;
   const t=new Date(m.ts);const hm=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
   return `<div class="msg ${m.me?'out':'in'}" data-id="${m.ts}">${(CUR.community&&!m.me&&m.sender)?`<div class="sender">${m.sender}</div>`:''}${inner}<div class="mtime">${m.timer?ic('clock',{size:12})+' ':''}${hm}${m.me?` <span class="read">${ic('dcheck',{size:14})}</span>`:''}</div></div>`;}
-function toggleStickers(){document.getElementById('stickers').classList.toggle('open');}
+function toggleStickers(){hideEmoji();document.getElementById('stickers').classList.toggle('open');}
+/* ---------- emoji picker (port από Yoli: 7 κατηγορίες, εισαγωγή στον δρομέα) ---------- */
+const EMOJI_GROUPS=[
+  {name:'😊 Πρόσωπα',items:['😀','😃','😄','😁','😆','😅','😂','🤣','🥲','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥳','🤩','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕','🤑','🤠','😈','👻','💀','👽','🤖','🎃','😺','😸','😹','😻','😼','😽','🙀','😿','😾']},
+  {name:'👍 Χειρονομίες',items:['👍','👎','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤝','🙏','💪','🦾','👏','🙌','👐','🤲','🤛','🤜','✊','👊','💅','👂','👃','👀','👁️','👅','👄','🧠','🦷']},
+  {name:'❤️ Καρδιές',items:['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','❤️‍🔥','💋','💌']},
+  {name:'✨ Σύμβολα',items:['✨','⭐','🌟','💫','💥','🔥','🎉','🎊','🎈','🎁','💯','✅','❌','⚡','💡','🔔','🎵','🎶','💤','💦','💨','💬','👑','🏆','🥇','🥈','🥉','🎯','🚀','⚽','🏀','🎮','🎲','🎸','🎤']},
+  {name:'🐶 Ζώα & φύση',items:['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🦆','🦄','🐝','🦋','🐌','🐞','🐢','🐍','🐙','🐠','🐬','🐳','🌸','🌼','🌻','🌹','🌷','🌵','🌲','🍀','🌈','☀️','🌙','⭐','❄️','☔']},
+  {name:'🍕 Φαγητό',items:['🍕','🍔','🍟','🌭','🍿','🥪','🌮','🌯','🥗','🍝','🍜','🍣','🍤','🍳','🥞','🧇','🥓','🍗','🍖','🥩','🍰','🎂','🧁','🍩','🍪','🍫','🍬','🍭','🍦','🍉','🍓','🍌','🍎','🍇','🍺','🍻','🥂','🍷','🍸','☕','🍵','🥤','🧊']},
+  {name:'✈️ Ταξίδι & γιορτές',items:['✈️','🚗','🚕','🚌','🚑','🚒','🚓','🏍️','🚲','⛵','🚁','🏖️','🏔️','🏝️','🗺️','🧭','🎄','🎅','🤶','🎆','🎇','🧨','🎀','🎗️','🕯️','🎓','💍','👰','🤵']},
+];
+let emojiBuilt=false;
+function buildEmojiPanel(){const p=document.getElementById('emoji-panel');p.innerHTML=EMOJI_GROUPS.map(g=>`<div class="emoji-cat">${g.name}</div>`+g.items.map(e=>`<button type="button" tabindex="-1" onclick="insertEmoji('${e}')">${e}</button>`).join('')).join('');emojiBuilt=true;}
+function toggleEmoji(){const p=document.getElementById('emoji-panel');const b=document.getElementById('emoji-btn');if(p.classList.contains('open')){p.classList.remove('open');if(b)b.textContent='😊';}else{document.getElementById('stickers').classList.remove('open');if(!emojiBuilt)buildEmojiPanel();p.classList.add('open');if(b)b.textContent='⌨️';}}
+function hideEmoji(){const p=document.getElementById('emoji-panel');if(p){p.classList.remove('open');}const b=document.getElementById('emoji-btn');if(b)b.textContent='😊';}
+function insertEmoji(em){const inp=document.getElementById('chat-msg');if(!inp)return;const s=inp.selectionStart!=null?inp.selectionStart:inp.value.length;const e=inp.selectionEnd!=null?inp.selectionEnd:inp.value.length;inp.value=inp.value.slice(0,s)+em+inp.value.slice(e);const pos=s+em.length;inp.focus();try{inp.setSelectionRange(pos,pos);}catch(_){}toggleSendBtn();}
 function toggleSendBtn(){const has=document.getElementById('chat-msg').value.trim();document.getElementById('send-c').style.display=has?'flex':'none';document.getElementById('mic-btn').style.display=has?'none':'flex';}
 let replyTarget=null;
-function pushMsg(m){CUR.messages.push(m);save();renderChatBody();}
+function pushMsg(m){CUR.messages.push(m);const ok=save();if(!ok&&(m.video||m.photo))toast('Το αρχείο στάλθηκε αλλά είναι πολύ μεγάλο για μόνιμη αποθήκευση','alert');if(m.me){playSent();}else{playIncoming();navigator.vibrate&&navigator.vibrate(60);}renderChatBody();}
 function baseOut(extra){const m=Object.assign({me:true,ts:Date.now()+Math.floor(Math.random()*99),read:false},extra);if(replyTarget){m.replyTo=replyTarget;replyTarget=null;renderReplyBar();}if(CUR.ephemeral)m.timer=true;return m;}
 function sendChatMsg(){const i=document.getElementById('chat-msg');const t=i.value.trim();if(!t)return;i.value='';toggleSendBtn();pushMsg(baseOut({text:t}));botReply();}
 function sendSticker(s){pushMsg(baseOut({sticker:s}));document.getElementById('stickers').classList.remove('open');botReply();}
 function sendVoice(){pushMsg(baseOut({voice:'0:0'+rInt(3,9)}));botReply();}
 /* attachments */
-function openAttach(){sheet(`<div class="sheet-title">Αποστολή</div><div class="attach-grid">${[['camera','Φωτογραφία','sendPhoto'],['film','GIF','sendGif'],['mappin','Τοποθεσία','sendLocation'],['chart','Δημοσκόπηση','sendPoll'],['user','Επαφή','sendContact']].map(o=>`<button class="attach-b" onclick="closeSheet();${o[2]}()"><div class="attach-ic">${ic(o[0],{size:24})}</div>${o[1]}</button>`).join('')}</div>`);}
-function sendPhoto(){pushMsg(baseOut({photo:rInt(0,9),cap:rand(['','','Δες εδώ!','Χθες βράδυ'])}));botReply();}
+function openAttach(){hideEmoji();sheet(`<div class="sheet-title">Αποστολή</div><div class="attach-grid">${[['camera','Φωτογραφία','sendPhoto'],['film','Βίντεο','sendVideo'],['spark','GIF','sendGif'],['mappin','Τοποθεσία','sendLocation'],['chart','Δημοσκόπηση','sendPoll'],['user','Επαφή','sendContact']].map(o=>`<button class="attach-b" onclick="closeSheet();${o[2]}()"><div class="attach-ic">${ic(o[0],{size:24})}</div>${o[1]}</button>`).join('')}</div>`);}
+let chatMediaMode='image';
+function sendPhoto(){chatMediaMode='image';const inp=document.getElementById('chat-media-input');inp.accept='image/*';inp.value='';inp.click();}
+function sendVideo(){chatMediaMode='video';const inp=document.getElementById('chat-media-input');inp.accept='video/*';inp.value='';inp.click();}
+function onPickChatMedia(files){const f=files&&files[0];if(!f)return;
+  if(chatMediaMode==='video'||f.type.startsWith('video/')){
+    if(f.size>18*1024*1024){toast('Το βίντεο είναι πολύ μεγάλο (>18MB)','x');return;}
+    fileToDataURL(f).then(d=>{pushMsg(baseOut({video:d}));botReply();}).catch(()=>toast('Σφάλμα βίντεο','x'));
+  }else if(f.type.startsWith('image/')){
+    resizeImageFit(f,900).then(d=>{pushMsg(baseOut({photo:d}));botReply();}).catch(()=>toast('Σφάλμα εικόνας','x'));
+  }else{toast('Μη υποστηριζόμενο αρχείο','x');}
+  document.getElementById('chat-media-input').value='';}
+function openPhotoFull(id){const m=CUR.messages.find(x=>String(x.ts)===String(id));if(!m||typeof m.photo!=='string')return;sheet(`<div style="text-align:center"><img src="${m.photo}" alt="" style="max-width:100%;max-height:70vh;border-radius:14px">${m.cap?`<div style="margin-top:10px;color:var(--txt2)">${m.cap}</div>`:''}</div>`);}
 function sendGif(){pushMsg(baseOut({gif:rInt(0,9)}));botReply();}
 function sendLocation(){pushMsg(baseOut({loc:rand(['Γλυφάδα, Αθήνα','Πλατεία Συντάγματος','Λευκός Πύργος','Το σπίτι μου','Καφέ «The Athens Vibe»'])}));botReply();}
 function sendPoll(){const q=rand([['Πού πάμε Σάββατο;',['Καφές','Σινεμά','Βόλτα']],['Τι ώρα βρισκόμαστε;',['18:00','20:00','21:30']],['Ποιο εστιατόριο;',['Ιταλικό','Σουβλάκι','Σούσι']]]);pushMsg(baseOut({poll:{q:q[0],opts:q[1].map(t=>({t,v:rInt(0,4)})),voted:null}}));}
@@ -1456,7 +1505,7 @@ function deleteMsg(id){const idx=CUR.messages.findIndex(x=>String(x.ts)===String
 function startReply(id){const m=CUR.messages.find(x=>String(x.ts)===String(id));if(!m)return;closeSheet();replyTarget={name:m.me?'Εσύ':(CUR.community?(m.sender||CUR.name):CUR.name),text:previewPlain(m)};renderReplyBar();document.getElementById('chat-msg').focus();}
 function renderReplyBar(){const b=document.getElementById('reply-bar');if(replyTarget){b.classList.add('open');b.innerHTML=`<div class="rq"><b>${replyTarget.name}</b><span>${replyTarget.text}</span></div><button class="rx" onclick="cancelReply()">${ic('x',{size:18})}</button>`;}else{b.classList.remove('open');b.innerHTML='';}}
 function cancelReply(){replyTarget=null;renderReplyBar();}
-function previewPlain(m){return m.text?m.text.replace(/<[^>]+>/g,''):m.voice?'Φωνητικό μήνυμα':m.sticker?('Sticker '+m.sticker):m.photo!=null?'Φωτογραφία':m.gif!=null?'GIF':m.loc?('Τοποθεσία: '+m.loc):m.poll?('Δημοσκόπηση: '+m.poll.q):m.contact?('Επαφή: '+m.contact):'Μήνυμα';}
+function previewPlain(m){return m.text?m.text.replace(/<[^>]+>/g,''):m.voice?'Φωνητικό μήνυμα':m.sticker?('Sticker '+m.sticker):m.video!=null?'Βίντεο':m.photo!=null?'Φωτογραφία':m.gif!=null?'GIF':m.loc?('Τοποθεσία: '+m.loc):m.poll?('Δημοσκόπηση: '+m.poll.q):m.contact?('Επαφή: '+m.contact):'Μήνυμα';}
 /* chat menu + disappearing messages */
 function chatMenu(){sheet(`<div class="sheet-title">${CUR.name}</div>
   <button class="opt-btn" onclick="closeSheet();toast('Αναζήτηση στη συνομιλία','search')">${ic('search',{size:19})}Αναζήτηση</button>
@@ -1727,8 +1776,12 @@ const PATMAP={
   cross:{img:`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Cpath d='M13 8v10M8 13h10' stroke='%23808090' stroke-opacity='0.22' stroke-width='1.3'/%3E%3C/svg%3E")`,size:'26px 26px'},
   hearts:{img:`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Cpath d='M15 22s-7-4.3-7-9a3.8 3.8 0 017-2.4 3.8 3.8 0 017 2.4c0 4.7-7 9-7 9z' fill='%23808090' fill-opacity='0.15'/%3E%3C/svg%3E")`,size:'30px 30px'},
   bubbles:{img:'radial-gradient(circle at 50% 50%,var(--line2) 6px,transparent 7px)',size:'42px 42px'}};
-function applyChatBgEl(el,id){if(!el)return;const p=PATMAP[id||DB.chatBg||'plain']||PATMAP.plain;el.style.backgroundImage=p.img;el.style.backgroundSize=p.size;}
+function applyChatBgEl(el,id){if(!el)return;const bg=id||DB.chatBg||'plain';
+  if(bg==='custom'&&DB.chatBgImg){el.style.backgroundImage=`linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),url("${DB.chatBgImg}")`;el.style.backgroundSize='cover';el.style.backgroundPosition='center';el.style.backgroundRepeat='no-repeat';return;}
+  const p=PATMAP[bg]||PATMAP.plain;el.style.backgroundImage=p.img;el.style.backgroundSize=p.size;el.style.backgroundPosition='';el.style.backgroundRepeat='';}
 function setChatBg(id){DB.chatBg=id;save();if(cur==='chat')applyChatBgEl(document.getElementById('chat-body'),id);openSettings();}
+function pickChatBg(){const inp=document.getElementById('chat-bg-input');inp.value='';inp.click();}
+function onPickChatBg(files){const f=files&&files[0];if(!f)return;if(!f.type.startsWith('image/')){toast('Διάλεξε εικόνα','x');return;}resizeImageFit(f,1200).then(d=>{DB.chatBgImg=d;DB.chatBg='custom';const ok=save();if(!ok){DB.chatBgImg='';DB.chatBg='plain';toast('Η εικόνα είναι πολύ μεγάλη','x');return;}if(cur==='chat')applyChatBgEl(document.getElementById('chat-body'),'custom');openSettings();toast('Φόντο συνομιλίας','check');}).catch(()=>toast('Σφάλμα εικόνας','x'));document.getElementById('chat-bg-input').value='';}
 
 /* unique YOLISTA user icons */
 const YICONS=[
@@ -1745,8 +1798,25 @@ const YICONS=[
   {id:'y11',p:'M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1 M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z'},
   {id:'y12',p:'M6 4.5h12l-4.5 6v6l-3 2v-8z',fill:1}];
 function yIcon(id){const y=YICONS.find(x=>x.id===id)||YICONS[0];return `<svg viewBox="0 0 24 24" fill="${y.fill?'#fff':'none'}" stroke="${y.fill?'none':'#fff'}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${y.p.split(' M').map((seg,i)=>`<path d="${i?'M'+seg:seg}"/>`).join('')}</svg>`;}
-function meAva(cls,style){return DB.myIcon?`<div class="ava ${cls||''}" style="background:var(--grad);border-color:transparent;${style||''}">${yIcon(DB.myIcon)}</div>`:avatar('Εσύ',cls,style);}
+function meAva(cls,style){return DB.myPhoto?`<div class="ava ${cls||''}" style="border-color:transparent;overflow:hidden;${style||''}"><img src="${DB.myPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"></div>`:DB.myIcon?`<div class="ava ${cls||''}" style="background:var(--grad);border-color:transparent;${style||''}">${yIcon(DB.myIcon)}</div>`:avatar('Εσύ',cls,style);}
 function setMyIcon(id){DB.myIcon=id;save();renderStories();if(cur==='profile')renderProfile();toast(id?'Νέο εικονίδιο':'Αρχικά','check');openSettings();}
+/* ---------- profile edit (photo + name + phone + bio) ---------- */
+function editAvaHtml(){return DB.myPhoto?`<img src="${DB.myPhoto}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">`:(DB.myIcon?yIcon(DB.myIcon):`<span style="font-size:34px;font-weight:800;color:#fff">${initial(ME.name)}</span>`);}
+function openEditProfile(){sheet(`<div class="sheet-title">Επεξεργασία προφίλ</div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:16px">
+    <div id="ep-ava" class="ava" style="width:96px;height:96px;border-radius:28px;background:var(--grad);border-color:transparent;overflow:hidden;cursor:pointer" onclick="document.getElementById('pf-photo-input').click()">${editAvaHtml()}</div>
+    <div style="display:flex;gap:8px">
+      <button class="edit-btn" style="width:auto;margin:0;padding:8px 14px" onclick="document.getElementById('pf-photo-input').click()">${ic('camera',{size:15})} Φωτογραφία</button>
+      ${DB.myPhoto?`<button class="edit-btn" style="width:auto;margin:0;padding:8px 14px;color:var(--like)" onclick="removeProfilePhoto()">${ic('trash',{size:15})} Αφαίρεση</button>`:''}
+    </div>
+  </div>
+  <label class="ep-lbl">Όνομα</label><input id="ep-name" class="ep-in" value="${(ME.name||'').replace(/"/g,'&quot;')}" placeholder="Το όνομά σου">
+  <label class="ep-lbl">Κινητό</label><input id="ep-phone" class="ep-in" type="tel" value="${(ME.phone||'').replace(/"/g,'&quot;')}" placeholder="π.χ. 69XXXXXXXX">
+  <label class="ep-lbl">Λίγα λόγια</label><textarea id="ep-bio" class="ep-in" rows="3" placeholder="Πες κάτι για σένα">${(ME.bio||'').replace(/</g,'&lt;')}</textarea>
+  <button class="primary-btn accent" style="width:100%;margin-top:14px" onclick="saveProfile()">${ic('check',{size:18})} Αποθήκευση</button>`);}
+function onPickProfilePhoto(files){const f=files&&files[0];if(!f)return;if(!f.type.startsWith('image/')){toast('Διάλεξε εικόνα','x');return;}resizeImageSquare(f,320).then(d=>{DB.myPhoto=d;save();const a=document.getElementById('ep-ava');if(a){a.innerHTML=editAvaHtml();a.style.background='';}openEditProfile();toast('Φωτογραφία προφίλ','check');}).catch(()=>toast('Σφάλμα εικόνας','x'));document.getElementById('pf-photo-input').value='';}
+function removeProfilePhoto(){DB.myPhoto='';save();openEditProfile();toast('Αφαιρέθηκε','check');}
+function saveProfile(){const n=document.getElementById('ep-name').value.trim();const ph=document.getElementById('ep-phone').value.trim();const b=document.getElementById('ep-bio').value;if(n){ME.name=n;DB.myName=n;}ME.phone=ph;DB.myPhone=ph;ME.bio=b;DB.myBio=b;save();closeSheet();renderStories();if(cur==='profile')renderProfile();toast('Το προφίλ ενημερώθηκε','check');}
 
 /* SETTINGS MODAL */
 function openSettings(){
@@ -1768,13 +1838,14 @@ function openSettings(){
     <button class="icon-pick ${!DB.myIcon?'sel':''}" onclick="setMyIcon('')"><div class="ava">${initial(ME.name)}</div></button>
   </div>
   <div class="fl">Φόντο συνομιλίας</div>
-  <div class="pattern-grid">${PATTERNS.map(p=>`<button class="pat ${(DB.chatBg||'plain')===p[0]?'sel':''}" onclick="setChatBg('${p[0]}')"><div class="pat-prev" data-p="${p[0]}"></div><small>${p[1]}</small></button>`).join('')}</div>
+  <div class="pattern-grid">${PATTERNS.map(p=>`<button class="pat ${(DB.chatBg||'plain')==='custom'?'':(DB.chatBg||'plain')===p[0]?'sel':''}" onclick="setChatBg('${p[0]}')"><div class="pat-prev" data-p="${p[0]}"></div><small>${p[1]}</small></button>`).join('')}<button class="pat ${DB.chatBg==='custom'?'sel':''}" onclick="pickChatBg()"><div class="pat-prev" style="${DB.chatBgImg?`background-image:url('${DB.chatBgImg}');background-size:cover;background-position:center`:''};display:flex;align-items:center;justify-content:center;color:var(--txt2)">${DB.chatBgImg?'':ic('camera',{size:18})}</div><small>Εικόνα μου</small></button></div>
   <div class="fl">♿ Προσβασιμότητα</div>
   <div class="custom-box">
     <div class="custom-row"><span>Μέγεθος</span><div class="seg" id="fs-seg"><button class="${(DB.a11y.fontScale||1)===1?'sel':''}" onclick="setFontScale(1)">Κανονικό</button><button class="${DB.a11y.fontScale===1.15?'sel':''}" onclick="setFontScale(1.15)">Μεγάλο</button><button class="${DB.a11y.fontScale===1.3?'sel':''}" onclick="setFontScale(1.3)">Πολύ</button></div></div>
     <div class="custom-row"><span>Υψηλή αντίθεση</span><button class="privopt ${DB.a11y.contrast?'sel':''}" onclick="toggleContrast()">${ic('contrast',{size:14})} ${DB.a11y.contrast?'Ναι':'Όχι'}</button></div>
     <div class="custom-row"><span>Λιγότερη κίνηση</span><button class="privopt ${DB.a11y.reduceMotion?'sel':''}" onclick="toggleReduceMotion()">${ic('motion',{size:14})} ${DB.a11y.reduceMotion?'Ναι':'Όχι'}</button></div>
     <div class="custom-row"><span>Διακριτικοί ήχοι</span><button class="privopt ${DB.sound?'sel':''}" onclick="toggleSound()">${ic('volume',{size:14})} ${DB.sound?'Ναι':'Όχι'}</button></div>
+    <div class="custom-row"><span>Μελωδία ειδοποίησης</span><button class="privopt" onclick="openMelodyPicker()">${ic('bell2',{size:14})} ${(MELODIES.find(m=>m.id===(DB.melody||'dingdong'))||MELODIES[0]).name}</button></div>
   </div>
   <div class="fl">💾 Δεδομένα (μένουν στη συσκευή σου)</div>
   <div style="display:flex;gap:10px"><button class="edit-btn" style="flex:1;margin:0" onclick="exportData()">${ic('download',{size:16})} Εξαγωγή</button><button class="edit-btn" style="flex:1;margin:0" onclick="triggerImport()">${ic('upload',{size:16})} Εισαγωγή</button></div>
@@ -2011,8 +2082,29 @@ let undoT;
 function doUndo(){if(window.__undo)window.__undo();}
 function toastUndo(msg,restore){window.__undo=()=>{restore();window.__undo=null;document.getElementById('toast').classList.remove('show');toast('Επαναφέρθηκε','check');};const t=document.getElementById('toast');t.innerHTML=`<span>${msg}</span><button style="color:var(--accent2);font-weight:800;margin-left:12px" onclick="doUndo()">Αναίρεση</button>`;t.classList.add('show');clearTimeout(undoT);undoT=setTimeout(()=>{t.classList.remove('show');window.__undo=null;},4500);}
 let _ac=null;
-function playBlip(freq,dur){if(!DB.sound)return;try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();const o=_ac.createOscillator(),g=_ac.createGain();o.frequency.value=freq||660;o.type='sine';g.gain.value=.04;o.connect(g);g.connect(_ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,_ac.currentTime+(dur||.12));o.stop(_ac.currentTime+(dur||.12));}catch(e){}}
-function toggleSound(){DB.sound=!DB.sound;save();openSettings();if(DB.sound)playBlip(720,.1);}
+/* multi-note engine (port από Yoli): seq = [[freqHz, start(s), dur(s), vol]] */
+function _tones(seq,force){if(!DB.sound&&!force)return;try{_ac=_ac||new (window.AudioContext||window.webkitAudioContext)();if(_ac.state==='suspended')_ac.resume();const t=_ac.currentTime;seq.forEach(([f,start,dur,vol])=>{const o=_ac.createOscillator(),g=_ac.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(_ac.destination);const s=t+start;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(vol,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+dur);o.start(s);o.stop(s+dur+.03);});}catch(e){}}
+function playBlip(freq,dur){_tones([[freq||660,0,dur||.12,.08]]);}
+/* Viber-style μηνύματα */
+function playIncoming(){_tones([[1660,0,.12,.09]]);}   /* εισερχόμενο μέσα στη συζήτηση — διακριτικό «τικ» */
+function playSent(){_tones([[1200,0,.08,.05]]);}        /* αποστολή — πολύ απαλό */
+/* μελωδίες ειδοποίησης (ο χρήστης διαλέγει) */
+const MELODIES=[
+  {id:'dingdong',name:'🔔 Ντιν-ντον',seq:[[880,0,.18,.16],[1320,.12,.22,.16]]},
+  {id:'chime',name:'🎐 Κουδουνάκι',seq:[[1047,0,.14,.13],[1319,.1,.14,.13],[1568,.2,.26,.14]]},
+  {id:'pop',name:'🫧 Ποπ',seq:[[520,0,.07,.14],[990,.05,.1,.14]]},
+  {id:'bells',name:'✨ Καμπανάκια',seq:[[1319,0,.1,.12],[1760,.12,.1,.12],[1319,.24,.1,.1],[2093,.34,.3,.13]]},
+  {id:'marimba',name:'🎵 Μαρίμπα',seq:[[784,0,.12,.14],[1047,.12,.12,.14],[1319,.24,.28,.15]]},
+  {id:'happy',name:'😊 Χαρούμενο',seq:[[659,0,.1,.14],[784,.1,.1,.14],[988,.2,.1,.14],[1319,.3,.3,.15]]},
+  {id:'soft',name:'🌙 Απαλό',seq:[[587,0,.3,.1],[880,.15,.4,.1]]},
+];
+function melodySeq(id){return (MELODIES.find(m=>m.id===id)||MELODIES[0]).seq;}
+function playPing(){_tones(melodySeq(DB.melody||'dingdong'));}  /* ειδοποίηση εκτός συζήτησης */
+function previewMelody(id){_tones(melodySeq(id),true);}  /* preview αγνοεί το mute */
+function openMelodyPicker(){sheet(`<div class="sheet-title">🎵 Μελωδία ειδοποίησης</div><div class="sheet-sub">Πάτησε για προεπισκόπηση & επιλογή.</div><div id="melody-list">${melodyRows()}</div>`);}
+function melodyRows(){const cur=DB.melody||'dingdong';return MELODIES.map(m=>`<button class="opt-btn ${m.id===cur?'mel-sel':''}" style="justify-content:space-between" onclick="pickMelody('${m.id}')"><span>${m.name}</span><span style="opacity:.8">${m.id===cur?ic('check',{size:17}):'▶'}</span></button>`).join('');}
+function pickMelody(id){DB.melody=id;save();previewMelody(id);const l=document.getElementById('melody-list');if(l)l.innerHTML=melodyRows();}
+function toggleSound(){DB.sound=!DB.sound;save();openSettings();if(DB.sound)playIncoming();}
 function reduceMotionOn(){return (DB.a11y&&DB.a11y.reduceMotion)||matchMedia('(prefers-reduced-motion:reduce)').matches;}
 function confetti(){if(reduceMotionOn()){playBlip(880,.15);return;}const box=document.getElementById('confetti');box.innerHTML='';const cols=['#7b6cff','#ff6b6b','#ffcb52','#4be0a0','#5c8cff','#e857c4'];for(let i=0;i<70;i++){const d=document.createElement('div');d.className='conf';d.style.left=Math.random()*100+'%';d.style.background=cols[i%cols.length];d.style.animationDuration=(1.8+Math.random()*1.6)+'s';d.style.animationDelay=(Math.random()*.35)+'s';d.style.borderRadius=Math.random()>.5?'50%':'2px';box.appendChild(d);}box.classList.add('go');playBlip(880,.15);setTimeout(()=>{box.classList.remove('go');box.innerHTML='';},3400);}
 function applyA11y(){const a=DB.a11y||{};document.documentElement.style.zoom=a.fontScale||1;document.body.classList.toggle('contrast',!!a.contrast);document.body.classList.toggle('reduce-motion',!!a.reduceMotion);}
@@ -2119,6 +2211,8 @@ function hoodSaveCare(){const n=document.getElementById('hc-n').value.trim();if(
 /* INIT */
 if(!DB.theme)DB.theme={base:'dark',a1:'#7b6cff',a2:'#a08cff',id:'yoli'};
 if(DB.chatBg==null)DB.chatBg='plain';if(DB.myIcon==null)DB.myIcon='';
+if(DB.myPhoto==null)DB.myPhoto='';if(DB.myPhone==null)DB.myPhone='';if(DB.chatBgImg==null)DB.chatBgImg='';
+if(DB.myName)ME.name=DB.myName;if(DB.myBio!=null&&DB.myBio!=='')ME.bio=DB.myBio;ME.phone=DB.myPhone;
 if(!DB.study)DB.study={xp:0,level:1,streak:0,lastDay:null,pomos:0};
 if(!DB.scheduled)DB.scheduled=[];if(!DB.parental)DB.parental={on:false,pin:'',limitMin:0};
 if(!DB.emergency)DB.emergency={contacts:[{rel:'Μαμά',phone:''},{rel:'Μπαμπάς',phone:''},{rel:'Παππούς',phone:''},{rel:'Γιαγιά',phone:''}],guardianSite:''};
@@ -2126,7 +2220,7 @@ if(DB.sosActive==null)DB.sosActive=false;setTimeout(applySosState,0);
 if(!DB.school)DB.school=seedSchool();if(!DB.school.mode)DB.school.mode='student';
 if(!DB.hood)DB.hood=seedHood();
 if(!DB.notifications)DB.notifications=seedNotifs();
-if(DB.sound==null)DB.sound=true;
+if(DB.sound==null)DB.sound=true;if(DB.melody==null)DB.melody='dingdong';
 if(!DB.a11y)DB.a11y={fontScale:1,contrast:false,reduceMotion:false};
 if(!DB.storyViews)DB.storyViews=DB.users.slice(0,7).map((u,i)=>({name:u.name,ts:Date.now()-(i*23+7)*60e3}));
 if(!DB.profileVisitors)DB.profileVisitors=[['Ελένη','photos'],['Νίκος','reels'],['Μαρία','profile'],['Άλεξ','card'],['Σοφία','video'],['Πάνος','profile']].map((v,i)=>({name:v[0],viewed:v[1],ts:Date.now()-(i*47+15)*60e3}));
@@ -2136,7 +2230,7 @@ renderHomePills();renderStories();renderWellbeing();renderRoomsCard();renderScho
 document.getElementById('school-add').innerHTML=ic('plus',{size:20});
 document.getElementById('hood-add').innerHTML=ic('plus',{size:20});
 applyA11y();updateBadges();
-(function(){const n=schoolReminders();if(n)setTimeout(()=>toast(n+' υπενθυμίσεις για σήμερα','bell2'),1400);})();
+(function(){const n=schoolReminders();if(n)setTimeout(()=>{toast(n+' υπενθυμίσεις για σήμερα','bell2');playPing();},1400);})();
 /* pull-to-refresh on feed */
 (function(){const sc=document.getElementById('home-scroll');if(!sc)return;let sy=0,pulling=false;const spin=document.createElement('div');spin.className='pull-spin';spin.innerHTML=ic('spark',{size:24});document.getElementById('screen-home').appendChild(spin);
   sc.addEventListener('touchstart',e=>{if(sc.scrollTop<=0){sy=e.touches[0].clientY;pulling=true;}},{passive:true});
